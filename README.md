@@ -10,10 +10,10 @@
 
 | 想做什么 | 选择哪个包 |
 | --- | --- |
-| 在 Kindle 上管理壁纸，或同时使用 Windows 制图 | [Kindle 管理器 + Windows x64 制图助手（约 7 MB）](https://github.com/arliu-hash/kpw6-wallpaper-manager/raw/refs/heads/test-builds/downloads/multi-model-beta-1/Kindle-Wallpaper-Quickstart.zip) |
-| 只在 Windows 上制作壁纸，包括 KPW1 / 2 / 3 和 KV | [Windows x64 制图助手（约 1.9 MB）](https://github.com/arliu-hash/kpw6-wallpaper-manager/raw/refs/heads/test-builds/downloads/multi-model-beta-1/Kindle-Wallpaper-Windows-x64.zip) |
+| 在 Kindle 上管理壁纸，或同时使用 Windows 制图 | [Kindle 管理器 + Windows x64 制图助手（约 7 MB）](https://github.com/arliu-hash/kindle-wallpaper-manager/raw/refs/heads/test-builds/downloads/multi-model-beta-1/Kindle-Wallpaper-Quickstart.zip) |
+| 只在 Windows 上制作壁纸，包括 KPW1 / 2 / 3 和 KV | [Windows x64 制图助手（约 1.9 MB）](https://github.com/arliu-hash/kindle-wallpaper-manager/raw/refs/heads/test-builds/downloads/multi-model-beta-1/Kindle-Wallpaper-Windows-x64.zip) |
 
-解压后打开「先读我.txt」。两个包都含同一个 Windows 助手，选一份即可。下载有问题时可在[测试包目录](https://github.com/arliu-hash/kpw6-wallpaper-manager/tree/test-builds/downloads/multi-model-beta-1)逐项下载，并核对 [SHA-256 校验值](https://github.com/arliu-hash/kpw6-wallpaper-manager/blob/test-builds/downloads/multi-model-beta-1/SHA256SUMS.txt)。GitHub 的「Code → Download ZIP」提供源码，想自行编译可查看[构建方法](构建.md)。
+解压后打开「先读我.txt」。两个包都含同一个 Windows 助手，选一份即可。下载有问题时可在[测试包目录](https://github.com/arliu-hash/kindle-wallpaper-manager/tree/test-builds/downloads/multi-model-beta-1)逐项下载，并核对 [SHA-256 校验值](https://github.com/arliu-hash/kindle-wallpaper-manager/blob/test-builds/downloads/multi-model-beta-1/SHA256SUMS.txt)。GitHub 的「Code → Download ZIP」提供源码，想自行编译可查看[构建方法](构建.md)。
 
 **先看机型限制。** 只需在电脑上制图的用户可以直接运行 Windows 助手，不需要改动 Kindle。设备端请先核实[插件运行条件](https://github.com/chengandre/kindle-custom-screensaver#requirements)。本测试版通过了 23 项自动化测试，尚待 Kindle 和 Windows 真机验收。
 
