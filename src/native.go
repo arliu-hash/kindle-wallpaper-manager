@@ -93,18 +93,6 @@ func (kb *kbSession) close() {
 		log.Printf("keyboard close: %v", err)
 	}
 }
-func topHeight(bounds string, landscape bool) int {
-	var a, b, w, h int
-	if n, e := fmt.Sscanf(bounds, "%d:%d:%d:%d", &a, &b, &w, &h); e == nil && n == 4 {
-		if b >= 700 && b <= H-240 && w >= W/2 {
-			return b
-		}
-		if landscape && w >= 240 && w <= H-700 && h >= W/2 {
-			return H - w
-		}
-	}
-	return 850
-}
 
 type editEvent struct{ action, text string }
 

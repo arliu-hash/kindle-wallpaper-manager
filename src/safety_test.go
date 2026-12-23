@@ -90,11 +90,12 @@ func TestTouch(t *testing.T) {
 	if _, ok := awaitTap(context.Background(), ch, s, now); ok {
 		t.Fatal("accepted stale tap or drag")
 	}
-	if u, v := coords(true, 1695-400, 300); u != 300 || v != 400 {
+	if u, v := testDisplay(t, H, W).point(1695-400, 300); u != 300 || v != 400 {
 		t.Fatal("rotated tap")
 	}
 }
-func TestWindow(t *testing.T) {
+func TestWindow(t *testing.T) { allViews(t, checkWindow) }
+func checkWindow(t *testing.T, view display, ww, hh int) {
 	// Minimal in-memory X11 peer. Exercise the actual XGB setup, client window,
 	// press/release delivery, target hit testing, and teardown without GUI access.
 	t.Setenv("XAUTHORITY", filepath.Join(t.TempDir(), "unused"))
@@ -107,7 +108,7 @@ func TestWindow(t *testing.T) {
 		if _, e := io.ReadFull(right, raw); e != nil {
 			return
 		}
-		info := x.SetupInfo{Status: 1, ProtocolMajorVersion: 11, ResourceIdBase: 0x200000, ResourceIdMask: 0x1fffff, MaximumRequestLength: 65535, RootsLen: 1, Roots: []x.ScreenInfo{{Root: 1, WidthInPixels: W, HeightInPixels: H, RootDepth: 8}}}
+		info := x.SetupInfo{Status: 1, ProtocolMajorVersion: 11, ResourceIdBase: 0x200000, ResourceIdMask: 0x1fffff, MaximumRequestLength: 65535, RootsLen: 1, Roots: []x.ScreenInfo{{Root: 1, WidthInPixels: uint16(ww), HeightInPixels: uint16(hh), RootDepth: 8}}}
 		data := info.Bytes()
 		xgb.Put16(data[6:], uint16((len(data)-8)/4))
 		right.Write(data)
@@ -125,7 +126,8 @@ func TestWindow(t *testing.T) {
 			case 1:
 				id = x.Window(xgb.Get32(body))
 			case 8:
-				ev := x.ButtonPressEvent{Event: id, Detail: 1, EventX: 24, EventY: 28, SameScreen: true}
+				u, v := physical(view, 924, 1328)
+				ev := x.ButtonPressEvent{Event: id, Detail: 1, EventX: u, EventY: v, SameScreen: true}
 				for _, v := range []byte{4, 5} {
 					buf := ev.Bytes()
 					buf[0] = v
@@ -149,7 +151,7 @@ func TestWindow(t *testing.T) {
 	defer end()
 	go monitor.events(ctx, end)
 	s := newSheet()
-	s.target(button(0, 0, 50, 50, "view", 1))
+	s.target(button(900, 1300, 50, 50, "view", 1))
 	if target, ok := awaitTap(ctx, monitor.input, s, time.Time{}); !ok || target.action != "view" {
 		t.Fatal("tap not received")
 	}

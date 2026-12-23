@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"io"
@@ -55,7 +56,7 @@ func TestNativeKeys(t *testing.T) {
 	if len(f.k.title) != 0 || f.cursor != 0 {
 		t.Fatal("clear")
 	}
-	if topHeight("0:1020:1272:676", false) != 1020 || topHeight("0:0:676:1272", true) != 1020 {
+	if a, _ := testDisplay(t, W, H).panelHeight("0:1020:1272:676"); a != 1020 {
 		t.Fatal("bounds")
 	}
 }
@@ -111,7 +112,9 @@ func TestNativePanel(t *testing.T) {
 	}
 	for _, bpp := range []int{8, 16, 24, 32} {
 		for _, rot := range []bool{false, true} {
-			w := editorWindow{d: &monitor{landscape: rot}, depth: bpp, bpp: bpp, pad: 4, height: 990}
+			d := testDisplay(t, W, H)
+			d.rotated = rot
+			w := editorWindow{d: &monitor{screen: d}, depth: bpp, bpp: bpp, pad: 4, height: 990}
 			s.SetGray(320, 175, color.Gray{Y: 0})
 			r, stride, data := w.encode(s.Gray, fieldRect)
 			if stride%4 != 0 || len(data) != stride*r.Dy() {
@@ -204,7 +207,14 @@ func TestNativeModal(t *testing.T) {
 
 // A local X11 test server checks the protocol used by the real editor. No
 // device input, system keyboard or actual wallpaper file is touched.
-func TestNativeX11(t *testing.T) {
+func TestNativeX11(t *testing.T) { allViews(t, checkNativeX11) }
+func checkNativeX11(t *testing.T, view display, ww, hh int) {
+	physicalTop := view.edgeY(1000)
+	bounds := fmt.Sprintf("0:%d:%d:%d", physicalTop, view.Width, view.Height-physicalTop)
+	if view.rotated {
+		bounds = fmt.Sprintf("0:0:%d:%d", view.Height-physicalTop, view.Width)
+	}
+
 	t.Setenv("XAUTHORITY", filepath.Join(t.TempDir(), "unused"))
 	left, right := net.Pipe()
 	defer right.Close()
@@ -217,12 +227,12 @@ func TestNativeX11(t *testing.T) {
 	done := make(chan result, 1)
 	go func() {
 		defer right.Close()
-		state := result{focus: 11, height: H}
+		state := result{focus: 11, height: view.Height}
 		defer func() { done <- state }()
 		if _, e := io.ReadFull(right, make([]byte, 12)); e != nil {
 			return
 		}
-		info := x.SetupInfo{Status: 1, ProtocolMajorVersion: 11, ResourceIdBase: 0x200000, ResourceIdMask: 0x1fffff, MaximumRequestLength: 65535, RootsLen: 1, Roots: []x.ScreenInfo{{Root: 1, WidthInPixels: W, HeightInPixels: H, RootDepth: 8}}, PixmapFormatsLen: 1, PixmapFormats: []x.Format{{Depth: 8, BitsPerPixel: 8, ScanlinePad: 32}}}
+		info := x.SetupInfo{Status: 1, ProtocolMajorVersion: 11, ResourceIdBase: 0x200000, ResourceIdMask: 0x1fffff, MaximumRequestLength: 65535, RootsLen: 1, Roots: []x.ScreenInfo{{Root: 1, WidthInPixels: uint16(ww), HeightInPixels: uint16(hh), RootDepth: 8}}, PixmapFormatsLen: 1, PixmapFormats: []x.Format{{Depth: 8, BitsPerPixel: 8, ScanlinePad: 32}}}
 		raw := info.Bytes()
 		xgb.Put16(raw[6:], uint16((len(raw)-8)/4))
 		right.Write(raw)
@@ -244,6 +254,17 @@ func TestNativeX11(t *testing.T) {
 				id = x.Window(xgb.Get32(body))
 			case 12:
 				state.height = int(xgb.Get32(body[20:]))
+				if view.rotated {
+					state.height = int(xgb.Get32(body[16:]))
+					if int(xgb.Get32(body[8:])) != view.Height-state.height || int(xgb.Get32(body[20:])) != view.Width {
+						return
+					}
+				} else if int(xgb.Get32(body[16:])) != view.Width {
+					return
+				}
+				if state.height != physicalTop && state.height != view.Height {
+					return
+				}
 			case 42:
 				state.focus = x.Window(xgb.Get32(body))
 			case 43:
@@ -251,16 +272,22 @@ func TestNativeX11(t *testing.T) {
 				right.Write(reply)
 			case 72:
 				y, h := int(xgb.Get16(body[14:])), int(xgb.Get16(body[10:]))
-				if y+h > state.height {
+				u, w := int(xgb.Get16(body[12:])), int(xgb.Get16(body[8:]))
+				width, height := view.Width, state.height
+				if view.rotated {
+					width, height = height, width
+				}
+				if y+h > height || u+w > width {
 					return
 				}
-				if !state.typed && y+h == state.height {
+				if !state.typed && y+h == height && state.height == physicalTop {
 					state.typed = true
 					ev := x.KeyPressEvent{Detail: 38, Event: id, SameScreen: true}
 					right.Write(ev.Bytes())
-				} else if state.typed && y+h == fieldRect.Max.Y {
+				} else if state.typed && !state.updated && u > 0 && w < width {
 					state.updated = true
-					tap := x.ButtonPressEvent{Detail: 1, Event: id, RootX: 1000, RootY: 585, SameScreen: true}
+					px, py := physical(view, 1000, 585)
+					tap := x.ButtonPressEvent{Detail: 1, Event: id, RootX: px, RootY: py, SameScreen: true}
 					for _, v := range []byte{4, 5} {
 						b := tap.Bytes()
 						b[0] = v
@@ -305,7 +332,7 @@ func TestNativeX11(t *testing.T) {
 		case "appID":
 			return kbOwner, nil
 		case "bounds":
-			return "0:1000:1272:696", nil
+			return bounds, nil
 		case "close":
 			if val != kbOwner {
 				t.Fatal("wrong owner")
@@ -320,7 +347,7 @@ func TestNativeX11(t *testing.T) {
 	d.close()
 	must(t, err)
 	state := <-done
-	if !state.typed || !state.updated || state.focus != 11 || state.height != H || open || !strings.Contains(strings.Join(actions, ","), "open,show,appID,bounds,appID,close") || savedOriginalTitle(t, l) != "猫" {
+	if !state.typed || !state.updated || state.focus != 11 || state.height != view.Height || open || !strings.Contains(strings.Join(actions, ","), "open,show,appID,bounds,appID,close") || savedOriginalTitle(t, l) != "猫" {
 		t.Fatal(state, actions, m.label)
 	}
 }

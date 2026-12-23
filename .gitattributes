@@ -1,0 +1,6 @@
+*.go text eol=lf
+*.sh text eol=lf
+*.cmd text eol=crlf
+*.dat binary
+*.png binary
+src/pinyin.txt text eol=lf

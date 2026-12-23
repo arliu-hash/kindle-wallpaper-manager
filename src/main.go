@@ -93,12 +93,12 @@ type pointer struct {
 	sent time.Time
 }
 type monitor struct {
-	conn      *xgb.Conn
-	id        x.Window
-	input     chan pointer
-	landscape bool
-	editing   atomic.Bool
-	keys      chan editEvent
+	conn    *xgb.Conn
+	id      x.Window
+	input   chan pointer
+	screen  display
+	editing atomic.Bool
+	keys    chan editEvent
 }
 
 func connect() (*monitor, error) {
@@ -124,8 +124,9 @@ func connect() (*monitor, error) {
 func attach(conn *xgb.Conn) (*monitor, error) {
 	screen := x.Setup(conn).DefaultScreen(conn)
 	ww, hh := int(screen.WidthInPixels), int(screen.HeightInPixels)
-	if !(ww == W && hh == H || ww == H && hh == W) {
-		return nil, fmt.Errorf("unexpected viewport %dx%d", ww, hh)
+	view, e := newDisplay(ww, hh)
+	if e != nil {
+		return nil, e
 	}
 	win, e := x.NewWindowId(conn)
 	if e != nil {
@@ -144,15 +145,9 @@ func attach(conn *xgb.Conn) (*monitor, error) {
 	if e = x.MapWindowChecked(conn, win).Check(); e != nil {
 		return nil, e
 	}
-	m := &monitor{conn: conn, id: win, input: make(chan pointer, 64), landscape: ww > hh, keys: make(chan editEvent, 128)}
-	log.Printf("window %dx%d mapped", ww, hh)
+	m := &monitor{conn: conn, id: win, input: make(chan pointer, 64), screen: view, keys: make(chan editEvent, 128)}
+	log.Printf("window %dx%d mapped, portrait %dx%d, UI %v", ww, hh, view.Width, view.Height, view.content)
 	return m, nil
-}
-func coords(landscape bool, u, v int) (int, int) {
-	if landscape {
-		return v, H - 1 - u
-	}
-	return u, v
 }
 func (m *monitor) events(ctx context.Context, stop context.CancelFunc) {
 	defer stop()
@@ -200,7 +195,9 @@ func (m *monitor) events(ctx context.Context, stop context.CancelFunc) {
 		case x.UnmapNotifyEvent, x.DestroyNotifyEvent:
 			return
 		case x.ConfigureNotifyEvent:
-			if v.Width == H && v.Height == W && !m.landscape || v.Width == W && v.Height == H && m.landscape {
+			// A keyboard resize changes only the long axis. Never use stale
+			// touch mapping after the device switches orientation.
+			if v.Window == m.id && (m.screen.rotated && int(v.Height) != m.screen.Width || !m.screen.rotated && int(v.Width) != m.screen.Width) {
 				return
 			}
 			continue
@@ -210,9 +207,9 @@ func (m *monitor) events(ctx context.Context, stop context.CancelFunc) {
 		if b.Event != m.id || b.Detail != 1 {
 			continue
 		}
-		u, v := coords(m.landscape, int(b.EventX), int(b.EventY))
+		u, v := m.screen.point(int(b.EventX), int(b.EventY))
 		if m.editing.Load() {
-			u, v = coords(m.landscape, int(b.RootX), int(b.RootY))
+			u, v = m.screen.point(int(b.RootX), int(b.RootY))
 		}
 		select {
 		case m.input <- pointer{u, v, down, time.Now()}:
@@ -233,7 +230,7 @@ func wakeRefresh() {
 		_ = exec.CommandContext(ctx, "xrefresh").Run()
 	}
 }
-func show(ctx context.Context, dir string, s *sheet) error {
+func (d display) show(ctx context.Context, dir string, s *sheet) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -243,7 +240,7 @@ func show(ctx context.Context, dir string, s *sheet) error {
 		return e
 	}
 	enc := png.Encoder{CompressionLevel: png.NoCompression}
-	e = enc.Encode(f, s.Gray)
+	e = enc.Encode(f, d.raster(s.Gray, s.Bounds(), d.Height))
 	if ce := f.Close(); e == nil {
 		e = ce
 	}
@@ -289,12 +286,15 @@ func awaitTap(ctx context.Context, events <-chan pointer, s *sheet, ready time.T
 	}
 }
 func run() error {
+	if err := checkRuntime(read("/etc/prettyversion.txt"), plugin); err != nil {
+		return err
+	}
 	lock, err := os.OpenFile("/tmp/pw6-gallery.lock", os.O_RDWR|os.O_CREATE, 0600)
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
-	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err = lockGallery(lock); err != nil {
 		if errors.Is(err, syscall.EWOULDBLOCK) {
 			return nil
 		}
@@ -332,7 +332,7 @@ func run() error {
 	var repeatAfter time.Time
 	for ctx.Err() == nil {
 		screen := model.render()
-		if err := show(ctx, dir, screen); err != nil {
+		if err := d.screen.show(ctx, dir, screen); err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
@@ -381,7 +381,7 @@ func run() error {
 			}
 			preparing.center(636, 791, 50, black, title)
 			preparing.center(636, 900, 36, gray, "请稍候")
-			if e := show(ctx, dir, preparing); e != nil {
+			if e := d.screen.show(ctx, dir, preparing); e != nil {
 				if ctx.Err() != nil {
 					return nil
 				}
@@ -432,7 +432,7 @@ func run() error {
 			title = "已恢复系统锁屏"
 			caption = "壁纸库已保留"
 		}
-		if e := show(ctx, dir, message(title, caption)); e != nil {
+		if e := d.screen.show(ctx, dir, message(title, caption)); e != nil {
 			if ctx.Err() != nil {
 				return nil
 			}

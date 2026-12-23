@@ -1,11 +1,26 @@
-# Kindle 壁纸管理 · 第三版
+# Kindle 壁纸管理 · 多机型测试版
 
-在 Kindle Paperwhite 6 上管理本地壁纸，选择单张锁屏，或将多张图片设为顺序和随机轮换。支持触屏浏览、重命名与回收站。
+[机型范围、验证状态与 Windows 传图](机型与Windows.md) · [构建方法](构建.md)
 
-## 使用前
+本版提供 12 个制图选项。KPW4 / 5 / 6、青春版 2022 / 2024 / 2026（普通 16 GB 款）、KO3 和 7 英寸 KC / KC2 已适配四种界面尺寸，满足插件条件时可试用。KPW1 / 2 / 3 和 KV 仅支持电脑制图，请勿复制本版 Kindle 程序。KC 导出保留彩色，管理器预览为灰度。界面已通过模拟测试，尚待 Kindle 和 Windows 实机验收。
 
-- 设备需已支持 Scriptlet 和 Custom Screensaver 0.6.1。仓库只包含管理器源码。请先备份设备上的图库和现有屏保。
-- 按[构建说明](构建.md)生成可执行文件和启动脚本，再将构建目录 `Kindle/` 中的 `documents` 和 `extensions` 合并到设备根目录。
+在 Kindle 上管理本地壁纸，选择单张锁屏，或将多张图片设为顺序和随机轮换。支持触屏浏览、重命名与回收站。
+
+## 下载测试包
+
+| 想做什么 | 选择哪个包 |
+| --- | --- |
+| 在 Kindle 上管理壁纸，或同时使用 Windows 制图 | [Kindle 管理器 + Windows x64 制图助手（约 7 MB）](https://github.com/arliu-hash/kpw6-wallpaper-manager/raw/refs/heads/test-builds/downloads/multi-model-beta-1/Kindle-Wallpaper-Quickstart.zip) |
+| 只在 Windows 上制作壁纸，包括 KPW1 / 2 / 3 和 KV | [Windows x64 制图助手（约 1.9 MB）](https://github.com/arliu-hash/kpw6-wallpaper-manager/raw/refs/heads/test-builds/downloads/multi-model-beta-1/Kindle-Wallpaper-Windows-x64.zip) |
+
+解压后打开「先读我.txt」。两个包都含同一个 Windows 助手，选一份即可。下载有问题时可在[测试包目录](https://github.com/arliu-hash/kpw6-wallpaper-manager/tree/test-builds/downloads/multi-model-beta-1)逐项下载，并核对 [SHA-256 校验值](https://github.com/arliu-hash/kpw6-wallpaper-manager/blob/test-builds/downloads/multi-model-beta-1/SHA256SUMS.txt)。GitHub 的「Code → Download ZIP」提供源码，想自行编译可查看[构建方法](构建.md)。
+
+**先看机型限制。** 只需在电脑上制图的用户可以直接运行 Windows 助手，不需要改动 Kindle。设备端请先核实[插件运行条件](https://github.com/chengandre/kindle-custom-screensaver#requirements)。本测试版通过了 23 项自动化测试，尚待 Kindle 和 Windows 真机验收。
+
+## 在 Kindle 上使用
+
+- 设备须已越狱，兼容 kindlehf，固件为 5.16.3 或更高版本，且 Scriptlet 与 Custom Screensaver 0.6.1 已可用。包内不含屏保插件。请先备份旧程序、图库和屏保，包含隐藏文件。
+- 将完整测试包或构建目录 `Kindle/` 下的 `documents` 和 `extensions` 合并到设备根目录。保留其他文件，切勿替换整个文件夹。
 - 确认根目录下有 `Wallpapers-PW6` 和 `screensavers` 两个目录。将自己的图片放入 `Wallpapers-PW6`。如需使用「恢复原图」，请在图库中准备一张名为 `default.png` 的 PNG 图片。
 - 断开 USB 后，在书库里打开「壁纸管理」（Wallpaper Manager）。首页每页六张，点底部箭头翻页。初次生成缩略图可能要等几秒。
 
@@ -34,7 +49,7 @@
 
 **备用拼音键盘**支持逐字选取常用简体汉字，也支持英文字母、数字与部分符号，最多 12 个字。比如输入 mao 后点「猫」，再输入 tou 选「头」，输入 ying 选「鹰」。候选字右侧箭头可以翻页。用 v 代替 ü。新输入会替换高亮的旧名，先按退格可以在旧名上修改。
 
-「添加壁纸」只看 Kindle 根目录和 Wallpapers、Pictures、Download、Downloads、documents、screensavers 目录第一层里的 PNG、JPG、JPEG，跳过已有相同副本。推荐 1272 × 1696 的竖图，透明壁纸用 PNG。单个文件上限 24 MiB、1250 万像素，轮换图片合计不超过 192 MiB。回收站里的文件仍占用设备空间。
+「添加壁纸」只看 Kindle 根目录和 Wallpapers、Pictures、Download、Downloads、documents、screensavers 目录第一层里的 PNG、JPG、JPEG，跳过已有相同副本。请按机型选择对应尺寸的竖图，透明壁纸用 PNG。单个文件上限 24 MiB、1250 万像素，轮换图片合计不超过 192 MiB。回收站里的文件仍占用设备空间。
 
 ## 单张锁屏与预览
 

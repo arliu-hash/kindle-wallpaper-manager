@@ -29,7 +29,7 @@ type editorWindow struct {
 func (d *monitor) openEditor() (*editorWindow, error) {
 	info := x.Setup(d.conn)
 	screen := info.DefaultScreen(d.conn)
-	w := &editorWindow{d: d, depth: int(screen.RootDepth), height: H, msb: info.ImageByteOrder == x.ImageOrderMSBFirst, maxBytes: int(info.MaximumRequestLength)*4 - 64}
+	w := &editorWindow{d: d, depth: int(screen.RootDepth), height: d.screen.Height, msb: info.ImageByteOrder == x.ImageOrderMSBFirst, maxBytes: int(info.MaximumRequestLength)*4 - 64}
 	for _, pf := range info.PixmapFormats {
 		if pf.Depth == screen.RootDepth {
 			w.bpp = int(pf.BitsPerPixel)
@@ -37,7 +37,7 @@ func (d *monitor) openEditor() (*editorWindow, error) {
 			break
 		}
 	}
-	if (w.bpp != 8 && w.bpp != 16 && w.bpp != 24 && w.bpp != 32) || w.pad < 1 || w.maxBytes < W*4 {
+	if (w.bpp != 8 && w.bpp != 16 && w.bpp != 24 && w.bpp != 32) || w.pad < 1 || w.maxBytes < d.screen.Width*4 {
 		return nil, errors.New("unsupported display format")
 	}
 	old, e := x.GetInputFocus(d.conn).Reply()
@@ -69,9 +69,9 @@ func (d *monitor) openEditor() (*editorWindow, error) {
 }
 func (w *editorWindow) resize(h int) error {
 	d := w.d
-	params := []uint32{0, 0, W, uint32(h)}
-	if d.landscape {
-		params = []uint32{uint32(H - h), 0, uint32(h), W}
+	params := []uint32{0, 0, uint32(d.screen.Width), uint32(h)}
+	if d.screen.rotated {
+		params = []uint32{uint32(d.screen.Height - h), 0, uint32(h), uint32(d.screen.Width)}
 	}
 	if e := x.ConfigureWindowChecked(d.conn, d.id, x.ConfigWindowX|x.ConfigWindowY|x.ConfigWindowWidth|x.ConfigWindowHeight, params).Check(); e != nil {
 		return e
@@ -83,8 +83,8 @@ func (w *editorWindow) close() {
 	d := w.d
 	d.editing.Store(false)
 	_ = x.ChangeWindowAttributesChecked(d.conn, d.id, x.CwEventMask, []uint32{baseEvents}).Check()
-	if w.height != H {
-		_ = w.resize(H)
+	if w.height != d.screen.Height {
+		_ = w.resize(d.screen.Height)
 	}
 	if now, err := x.GetInputFocus(d.conn).Reply(); err == nil && now != nil && now.Focus == d.id {
 		_ = x.SetInputFocusChecked(d.conn, w.revert, w.focus, x.TimeCurrentTime).Check()
@@ -92,9 +92,10 @@ func (w *editorWindow) close() {
 	x.FreeGC(d.conn, w.gc)
 }
 func (w *editorWindow) encode(src *image.Gray, r image.Rectangle) (image.Rectangle, int, []byte) {
-	r = r.Intersect(image.Rect(0, 0, W, w.height))
+	src = w.d.screen.raster(src, r, w.height)
+	r = src.Bounds()
 	out := r
-	if w.d.landscape {
+	if w.d.screen.rotated {
 		out = image.Rect(w.height-r.Max.Y, r.Min.X, w.height-r.Min.Y, r.Max.X)
 	}
 	step := w.bpp / 8
@@ -103,7 +104,7 @@ func (w *editorWindow) encode(src *image.Gray, r image.Rectangle) (image.Rectang
 	for row := 0; row < out.Dy(); row++ {
 		for col := 0; col < out.Dx(); col++ {
 			sx, sy := r.Min.X+col, r.Min.Y+row
-			if w.d.landscape {
+			if w.d.screen.rotated {
 				sx, sy = r.Min.X+row, r.Max.Y-1-col
 			}
 			g := src.GrayAt(sx, sy).Y
@@ -170,7 +171,11 @@ func (d *monitor) nativeRename(ctx context.Context, m *model, call kbCall) error
 			return err
 		}
 		bounds, _ := kb.call(ctx, "bounds", "")
-		if err = w.resize(topHeight(bounds, d.landscape)); err != nil {
+		height, e := d.screen.panelHeight(bounds)
+		if e != nil {
+			return e
+		}
+		if err = w.resize(height); err != nil {
 			return err
 		}
 		if err = w.paint(s, s.Bounds()); err != nil {
